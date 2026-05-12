@@ -4,6 +4,7 @@ from otp import genotp
 from cmail import sendmail
 from stoken import endata, dndata
 import mysql.connector
+import flask_excel as excel
 
 # Database Connection
 mydb = mysql.connector.connect(
@@ -15,6 +16,7 @@ mydb = mysql.connector.connect(
 
 # Flask App
 app = Flask(__name__)
+excel.init_excel(app)
 app.secret_key = 'shyam268'
 
 # Session Configuration
@@ -307,8 +309,69 @@ def deletenotes(nid):
         return redirect(url_for('dashboard'))
     else:
         flash('notes deleted successfully')
+        return redirect(url_for('viewallnotes'))  
+    
+@app.route('/updatenotes/<nid>',methods=['GET','POST'])
+def updatenotes(nid):
+    if not session.get('user'):
+        flash('pls login to access to update notes')
+        return redirect(url_for('login'))
+    try:
+        cursor=mydb.cursor(buffered=True)
+        cursor.execute('select userid from userdata where usermail=%s',[session.get('user')])
+        user_id=cursor.fetchone()[0]
+        cursor.execute('select notesid,notes_title,notes_description,created_at from notesdata where userid=%s and notesid=%s',[user_id,nid])
+        stored_notesdata=cursor.fetchone()
+        print(stored_notesdata)
+        cursor.close()
+    except Exception as e:
+        print(e)
+        flash('Could not fetch notes details')
         return redirect(url_for('viewallnotes'))
-
-
+    else:
+        if request.method=='POST':
+            updated_title=request.form['title']
+            updated_description=request.form['description']
+            try:
+                cursor=mydb.cursor(buffered=True)
+                cursor.execute('select userid from userdata where usermail=%s',[session.get('user')])
+                user_id=cursor.fetchone()
+                if user_id[0]:
+                    cursor.execute('update notesdata set notes_title=%s,notes_description=%s where userid=%s and notesid=%s',[updated_title,updated_description,user_id[0],nid])
+                    mydb.commit()
+                    cursor.close()
+                else:
+                    flash('could not fetch user details')
+                    return redirect(url_for('updatednotes',nid=nid))
+            except Exception as e:
+                print(e)
+                flash('Could not update notes details')
+                return redirect(url_for('updatenotes',nid=nid))
+            else:
+                flash('Notes updates successfully')
+                return redirect(url_for('updatenotes',nid=nid))   
+        return render_template('updatenotes.html',stored_notesdata=stored_notesdata)
+@app.route('/getexceldata')
+def getexceldata():
+    if not session.get('user'):
+        flash('pls login to view notes details')
+        return redirect(url_for('login'))
+    try:
+        cursor=mydb.cursor(buffered=True)
+        cursor.execute('select userid from userdata where usermail=%s',[session.get('user')])
+        user_id=cursor.fetchone()[0]
+        cursor.execute('select notesid,notes_title,notes_description,created_at from notesdata where userid=%s',[user_id])
+        stored_allnotesdata=cursor.fetchall()
+        #print(stored_allnotesdata)
+        cursor.close()
+    except Exception as e:
+        print(e)
+        flash('Could not note details')
+        return redirect(url_for('dashboard'))
+    else:
+        array_data=[list(i) for i in stored_allnotesdata] #list of list
+        columns=['Notesid','NotesTitle','NotesDescription','Created_at']
+        array_data.insert(0,columns)
+        return excel.make_response_from_array(array_data,'xlsx',flie_name='Allnotedata')
 if __name__ == '__main__':
     app.run(debug=True, use_reloader=True)

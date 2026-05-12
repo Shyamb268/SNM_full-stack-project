@@ -37,7 +37,7 @@
                         <td data-label="Description">{{ note[2] }}</td>
                         <td data-label="Date">{{ note[3] }}</td>
                         <td data-label="View"><a href="{{ url_for('viewnotes', nid=note[0]) }}" class="view-btn">View</a></td>
-                        <td data-label="Update"><a href="#" class="update-btn">Update</a></td>
+                        <td data-label="Update"><a href="{{ url_for('updatenotes', nid=note[0]) }}" class="view-btn">Update</a></td>
                         <td data-label="Delete"><a href="{{ url_for('deletenotes', nid=note[0]) }}" class="delete-btn">Delete</a></td>
                     </tr>
                     {% endfor %}
